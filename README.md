@@ -24,7 +24,8 @@ _Potholes on Chennai's roads — detected in real time by cameras on city buses,
   <img src="https://img.shields.io/badge/Leaflet-1.9-199900?style=for-the-badge&logo=leaflet&logoColor=white" alt="Leaflet" />
   <br />
   <img src="https://img.shields.io/badge/Python-3-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3" />
-  <img src="https://img.shields.io/badge/YOLO-v8-00E5FF?style=for-the-badge" alt="YOLO v8" />
+  <img src="https://img.shields.io/badge/YOLO-v5-00E5FF?style=for-the-badge" alt="YOLO v5" />
+  <img src="https://img.shields.io/badge/ML_Model-Jupyter-3776AB?style=for-the-badge&logo=jupyter&logoColor=white" alt="ML Model Notebook" />
   <img src="https://img.shields.io/badge/Raspberry%20Pi-Edge-A22846?style=for-the-badge&logo=raspberrypi&logoColor=white" alt="Raspberry Pi Edge" />
   <img src="https://img.shields.io/badge/PRs-Welcome-brightgreen?style=for-the-badge" alt="PRs Welcome" />
   <img src="https://img.shields.io/badge/Made%20in-Chennai-F97316?style=for-the-badge" alt="Made in Chennai" />
@@ -79,7 +80,7 @@ Point your edge devices at `https://urban-eyes-yk0f.onrender.com/api/potholes` (
 
 |  |  |  |
 |---|---|---|
-| 🎥 **Real-time detection**<br/><sub>YOLO on Raspberry Pi buses with live GPS</sub> | 🗺️ **Live Chennai map**<br/><sub>Interactive Leaflet map of every pothole</sub> | 🤖 **AI severity grading**<br/><sub>SMALL / MEDIUM / LARGE via Gemini analysis</sub> |
+| 🎥 **Real-time detection**<br/><sub>YOLOv5 on Raspberry Pi buses with live GPS</sub> | 🗺️ **Live Chennai map**<br/><sub>Interactive Leaflet map of every pothole</sub> | 🤖 **AI severity grading**<br/><sub>SMALL / MEDIUM / LARGE via Gemini analysis</sub> |
 | 🏛️ **GCC admin workflow**<br/><sub>DETECTED → SENT_TO_GCC → VIEWED → ACTION_TAKEN</sub> | 📊 **Analytics dashboard**<br/><sub>Per-route & per-severity stats with charts</sub> | 🔁 **Duplicate clustering**<br/><sub>10 m spatial dedupe keeps the map clean</sub> |
 
 ## 🏗️ Architecture
@@ -104,7 +105,18 @@ Point your edge devices at `https://urban-eyes-yk0f.onrender.com/api/potholes` (
 | 🗄️ Database | MongoDB Atlas (with automatic in-memory fallback) |
 | ⚡ Realtime | Firebase Firestore |
 | 🤖 AI | Google Gemini (`@google/genai`) |
+| 🤖 ML Model | YOLOv5 pothole detector (`pothole_detection_yolov5_ML.ipynb`) |
 | 📡 Edge device | Python · YOLO (`edge/main.py`) |
+
+## 🤖 ML Model
+
+The pothole detection model lives in **[pothole_detection_yolov5_ML.ipynb](pothole_detection_yolov5_ML.ipynb)**.
+
+- YOLOv5-based pothole detection notebook for the on-bus detector
+- Used to train / evaluate the model that powers the edge device
+- Kept in the repo so the ML workflow is versioned alongside the app
+
+For the edge runtime that actually ships the model to the Raspberry Pi, see **[edge/README.md](edge/README.md)** — it covers model export formats (NCNN / ONNX / `.pt`), Model path config, and boot auto-start.
 
 ## 🧑‍💻 Getting Started
 
@@ -175,7 +187,8 @@ curl -X POST http://localhost:3000/api/potholes \
 
 The `edge/` folder contains the on-bus detector: it captures frames, runs a
 pothole-trained YOLO model (NCNN / ONNX / PyTorch), reads live GPS, and POSTs
-detections to the server. See **[edge/README.md](edge/README.md)** for hardware,
+detections to the server. The ML model behind the detector is in
+**[pothole_detection_yolov5_ML.ipynb](pothole_detection_yolov5_ML.ipynb)**. See **[edge/README.md](edge/README.md)** for hardware,
 setup, GPS wiring, model export, and boot auto-start instructions.
 
 ```bash
@@ -198,6 +211,7 @@ No hardware yet? `python main.py --simulate` generates simulated detections to v
 │   ├── services/              # Gemini AI integration
 │   └── types.ts               # Pothole, status, severity, stats models
 ├── edge/                      # Raspberry Pi YOLO detector (Python)
+├── pothole_detection_yolov5_ML.ipynb   # YOLOv5 pothole ML model notebook
 ├── firestore.rules            # Firestore security rules
 ├── security_spec.md           # Security spec + "Dirty Dozen" test payloads
 └── public/                    # Sample pothole photos

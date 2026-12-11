@@ -1,9 +1,11 @@
 # Urban Eyes Chennai — Raspberry Pi Edge Device
 
 The `edge/` folder contains the **on-bus pothole detector** that runs on a
-Raspberry Pi. It captures camera frames, runs YOLO detection, reads live GPS,
-and POSTs detections to the Urban Eyes server (`POST /api/potholes`), which
+Raspberry Pi. It captures camera frames, runs a YOLOv5 pothole detection model,
+reads live GPS, and POSTs detections to the Urban Eyes server (`POST /api/potholes`), which
 then appears on the dashboard / map automatically.
+
+The YOLOv5 model behind the detector is in **[pothole_detection_yolov5_ML.ipynb](../pothole_detection_yolov5_ML.ipynb)**.
 
 ## How it fits together
 
@@ -26,7 +28,7 @@ then appears on the dashboard / map automatically.
 
 | Item | Notes |
 |------|-------|
-| Raspberry Pi 4 or 5 (64-bit OS) | Pi 5 is ~2–3× faster; Pi 5 + NCNN ≈ 14–15 FPS |
+| Raspberry Pi 4 or 5 (64-bit OS) | Pi 5 is ~2-3× faster; Pi 5 + NCNN ≈ 14-15 FPS |
 | Raspberry Pi Camera Module 3 / v2 (CSI) **or** a USB webcam | `main.py` auto-detects: picamera2 first, OpenCV fallback |
 | NEO-6M / NEO-8M GPS module (optional) | Wired to GPIO UART (`/dev/serial0`) — see wiring below |
 
@@ -60,7 +62,7 @@ Key settings:
 | `API_ENDPOINT` | Server URL. Same-Wi-Fi dev: `http://<your-PC-LAN-IP>:3000/api/potholes`. Deployed (Render): `https://urban-eyes-yk0f.onrender.com/api/potholes`. |
 | `BUS_ROUTE_ID` | e.g. `21G` (shown on the dashboard) |
 | `BUS_ID` | e.g. `CHN-BUS-7822` |
-| `MODEL_PATH` | Your pothole-trained model (see below) |
+| `MODEL_PATH` | Your pothole-trained YOLOv5 model (see below) |
 | `WIFI_LOCATION` | `true` = when there's no GPS fix, locate from the connected network's public IP (city-level, ipapi.co, no key). `WIFI_LOCATION_TTL` caches the lookup (default 300 s). |
 | `COORDS_OVERRIDE` | `"13.0827,80.2707"` to use fixed coords when no GPS module is attached (leave empty to use GPS/Wi-Fi) |
 | `USE_CSI` | `true` = CSI camera via picamera2, `false` = force USB webcam |
@@ -69,21 +71,23 @@ Key settings:
 ### Model choice (important)
 
 Generic COCO models (`yolo11n.pt`) **cannot detect potholes** — they were
-trained on 80 everyday object classes. You need a **pothole-trained** model.
+trained on 80 everyday object classes. You need a **pothole-trained** model,
+built from the YOLOv5 notebook in **[pothole_detection_yolov5_ML.ipynb](../pothole_detection_yolov5_ML.ipynb)**.
+
 Options, from fastest to slowest on a Pi:
 
-1. **NCNN** (best on ARM, ~14–15 FPS on Pi 5) — export on your PC:
+1. **NCNN** (best on ARM, ~14-15 FPS on Pi 5) — export on your PC:
    ```bash
    pip install ultralytics
-   python -c "from ultralytics import YOLO; YOLO('pothole_v8n.pt').export(format='ncnn')"
-   # copy the pothole_v8n_ncnn_model/ folder to the Pi
+   python -c "from ultralytics import YOLO; YOLO('pothole_v5n.pt').export(format='ncnn')"
+   # copy the pothole_v5n_ncnn_model/ folder to the Pi
    ```
-   Then set `MODEL_PATH=/home/pi/models/pothole_v8n_ncnn_model`.
+   Then set `MODEL_PATH=/home/pi/models/pothole_v5n_ncnn_model`.
 2. **ONNX** (~8 FPS) — `MODEL_PATH=/home/pi/models/pothole.onnx`.
 3. **PyTorch `.pt`** (~3 FPS) — fine for testing only.
 
 If you don't have a trained model yet, the research-backed starter paths are
-**YOLOv8n / YOLO11n** trained on a public pothole dataset (Roboflow "pothole"
+**YOLOv5** trained on a public pothole dataset (Roboflow "pothole"
 or "pothole-segmentation" datasets). A short tutorial to train one is easy to
 find with `researcher-web`; the exported NCNN model plugs straight in here.
 
@@ -114,7 +118,7 @@ You should see:
 
 ```
 12:01:03 | INFO    | Camera initialized: picamera2 (CSI)
-12:01:03 | INFO    | Model loaded: pothole_v8n_ncnn_model (1 classes)
+12:01:03 | INFO    | Model loaded: pothole_v5n_ncnn_model (1 classes)
 12:01:03 | INFO    | --- POTHOLE MONITORING [BUS CHN-BUS-7822 | ROUTE 21G] ---
 12:01:33 | INFO    | [!] POTHOLE conf=0.87 bbox=18240 @ (13.082700, 80.270700)
 12:01:33 | INFO    | [SUCCESS] Uploaded pothole (conf=0.87) @ (13.082700, 80.270700) — id=...
