@@ -35,25 +35,149 @@ _Potholes on Chennai's roads — detected in real time by cameras on city buses,
 
 ---
 
-## 🚀 Quick Start
+## Card 02: Proof of Concept (PoC)
 
-> [!TIP]
-> ```bash
-> # 1. Install dependencies
-> npm install
->
-> # 2. Configure secrets
-> cp .env.example .env   # add your GEMINI_API_KEY + MongoDB credentials
->
-> # 3. Run
-> npm run dev            # → http://localhost:3000
-> ```
+A Proof of Concept can be software or hardware, and per the marking guidance it must come with a proper README. It is optional, but a working PoC gives you an upper hand in the marking.
 
-## 🌐 Live Deployment
+Submit **one project repository** with everything a reviewer needs in it, and make it accessible to the organisers — this repo is that single submission.
 
-> [!IMPORTANT]
-> The app is hosted on **Render** at **https://urban-eyes-yk0f.onrender.com/**
-> (Express API + built frontend served together on the same origin).
+### What to include
+
+- **Software:** source code, configuration, sample data, and any trained models or scripts.
+- **Hardware:** design files, circuit or wiring diagrams, parts list, firmware code, and photos of the build.
+
+### README requirements
+
+The README below covers the following eight sections.
+
+| # | Title | Description |
+|---|-------|-------------|
+| 1 | Theme and problem | Clear problem definition |
+| 2 | Solution overview | What it does and who uses it |
+| 3 | How it works | Approach, architecture, components or circuit |
+| 4 | Setup and run | Steps to run the software or build the hardware |
+| 5 | Data or components | Datasets, or a components list with cost |
+| 6 | Results | Tests, conditions, numbers, and where it fails |
+| 7 | Demo and pitch links | Video and deck |
+| 8 | Team | Who built what |
+
+---
+
+## 1. Theme and problem
+
+**Theme:** Smart-city infrastructure monitoring using low-cost on-vehicle computer vision.
+
+**Problem:** Potholes on Chennai’s roads are detected and repaired too late. Existing reporting depends on manual complaints, is inconsistent across routes, and gives the Greater Chennai Corporation (GCC) little timely, geotagged, severity-aware signal about where road damage is happening and how bad it is.
+
+**Target users:**
+- Bus-mounted edge devices that capture and upload detections automatically.
+- GCC admins and maintenance crews who triage, assign, and track potholes from detection to action.
+- The public / dashboard viewers who want to see where potholes are being reported on a live map.
+
+This PoC frames pothole monitoring as a real-timeตรวจพบ → map → grade → track pipeline built around Chennai’s bus routes.
+
+## 2. Solution overview
+
+**Urban Eyes Chennai** is a smart-city pothole monitoring system that:
+
+- Detects potholes in real time from cameras on city buses using a **YOLOv5**-based detector running on a Raspberry Pi.
+- Reads live GPS from a NEO-6M / NEO-8M module so each detection is geotagged.
+- POSTs each detection to the Urban Eyes server (`POST /api/potholes`), which clusters nearby duplicates (~10 m) and persists them.
+- Serves a React dashboard with a live Leaflet map of potholes, a GCC admin workflow, and analytics.
+- Uses **Google Gemini** to analyse each new detection and assign a severity grade (SMALL / MEDIUM / LARGE).
+- Keeps the ML workflow versioned in the repo by including the YOLOv5 notebook **[pothole_detection_yolov5_ML.ipynb](pothole_detection_yolov5_ML.ipynb)** alongside the app.
+
+In short: buses detect, the server ingests and deduplicates, the dashboard shows what is happening now, and Gemini helps prioritise by severity.
+
+## 3. How it works
+
+### High-level flow
+
+```
+Raspberry Pi (on the bus)
+  CSI/USB camera  ──▶  frame capture
+  NEO-6M GPS      ──▶  live lat/lon
+  YOLOv5 model    ──▶  pothole detections + confidence + bbox size
+  main.py         ──▶  POST /api/potholes
+                            │
+                            ▼
+                  Urban Eyes server (Express)
+                  MongoDB (or in-memory fallback)
+                  Firebase / Firestore · Gemini AI
+                            │
+                            ▼
+                  React dashboard · live map · admin · stats
+```
+
+### Components
+
+- **Edge detector (`edge/`):** `main.py` runs YOLOv5 (NCNN / ONNX / `.pt`) on a Pi, reads GPS, and uploads detections. `requirements.txt`, `setup.sh`, `edge.env.example`, and `urban-eyes-edge.service` support setup, config, and boot auto-start.
+- **Server (`server.ts`):** Express API on `POST /api/potholes`, `GET /api/potholes`, `PATCH /api/potholes/:id`, and `GET /api/stats`, backed by MongoDB Atlas with an automatic in-memory fallback.
+- **Frontend (`src/`):** React 19 + TypeScript + Vite + Tailwind CSS v4, with Dashboard, PotholeMap, PotholeList, and AdminPanel components, Leaflet maps, and Recharts.
+- **ML model:** The pothole detection model is in **[pothole_detection_yolov5_ML.ipynb](pothole_detection_yolov5_ML.ipynb)** — a YOLOv5 notebook used to train / evaluate the detector that powers the edge device.
+- **Realtime / AI:** Firebase / Firestore and Google Gemini (`@google/genai`) support live updates and severity analysis.
+
+For a more detailed edge-device view (camera choice, GPS wiring, model export, and boot auto-start), see **[edge/README.md](edge/README.md)**.
+
+## 4. Setup and run
+
+### Prerequisites
+
+- Node.js 18+
+- For the edge device: a Raspberry Pi 4/5 (64-bit OS), a CSI camera or USB webcam, and optionally a NEO-6M/8M GPS module.
+
+### Run the app (frontend + server)
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Configure secrets
+cp .env.example .env   # add your GEMINI_API_KEY + MongoDB credentials
+
+# 3. Run
+npm run dev            # → http://localhost:3000
+```
+
+The server starts on **http://localhost:3000** and serves the API and the Vite frontend together.
+
+### Configure environment variables
+
+Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Purpose |
+|----------|---------|
+| `GEMINI_API_KEY` | Google Gemini API key (required for AI analysis) |
+| `APP_URL` | Public URL where the app is hosted |
+| `DATABASE_URL` | **Preferred:** PostgreSQL connection string (e.g. Tiger Cloud free tier). When set, detections persist across restarts/redeploys. |
+| `MONGODB_USER` / `MONGODB_PASSWORD` | MongoDB Atlas credentials (fallback when `DATABASE_URL` is absent) |
+| `MONGODB_HOST` | Atlas cluster host (default: `cluster0.uotjzrt.mongodb.net`) |
+| `MONGODB_DB` | Database name (default: `urban-eyes`) |
+
+> [!NOTE]
+> If neither PostgreSQL (`DATABASE_URL`) nor MongoDB is configured/reachable,
+> the server logs `[MEMORY MODE]` and uses an in-memory store so the
+> dashboard, map, and admin flows still work for demos.
+> Data resets on restart.
+
+### Run the edge detector
+
+```bash
+cd edge
+chmod +x setup.sh && ./setup.sh     # one-shot Pi setup
+source .venv/bin/activate
+python main.py --verbose            # run the detector
+```
+
+No hardware yet? `python main.py --simulate` generates simulated detections to verify the full pipeline end-to-end.
+
+### Deploy to Render
+
+The app is hosted on **Render** at **https://urban-eyes-yk0f.onrender.com/** (Express API + built frontend served together on the same origin).
 
 **Deploying to Render:**
 
@@ -74,7 +198,60 @@ _Potholes on Chennai's roads — detected in real time by cameras on city buses,
 
 4. Deploy — the server binds to Render's `PORT` automatically.
 
-Point your edge devices at `https://urban-eyes-yk0f.onrender.com/api/potholes` (see the [edge device](#-edge-device-raspberry-pi) section).
+Point your edge devices at `https://urban-eyes-yk0f.onrender.com/api/potholes`.
+
+## 5. Data or components
+
+### Datasets / ML data
+
+The trained pothole detector lives in **[pothole_detection_yolov5_ML.ipynb](pothole_detection_yolov5_ML.ipynb)**. It is the YOLOv5 model notebook for the on-bus detector and is kept in the repo so the ML workflow is versioned alongside the app. The notebook is included as-is so a reviewer can see the model research and outputs in context.
+
+For the edge runtime that actually ships the model to the Raspberry Pi, see **[edge/README.md](edge/README.md)** — it covers model export formats (NCNN / ONNX / `.pt`), the `MODEL_PATH` config, and boot auto-start.
+
+### Hardware components (edge device)
+
+| Item | Notes |
+|------|-------|
+| Raspberry Pi 4 or 5 (64-bit OS) | Pi 5 is ~2–3× faster; Pi 5 + NCNN ≈ 14–15 FPS |
+| Raspberry Pi Camera Module 3 / v2 (CSI) **or** a USB webcam | `main.py` auto-detects: picamera2 first, OpenCV fallback |
+| NEO-6M / NEO-8M GPS module (optional) | Wired to GPIO UART (`/dev/serial0`) — see [edge/README.md](edge/README.md) for wiring |
+
+No parts cost list is included yet because this PoC targets software-first validation and simulated detections when hardware is unavailable.
+
+## 6. Results
+
+### What is validated today
+
+- **Detection upload:** Edge devices (or `--simulate`) can POST detections to `/api/potholes` with lat/lon, confidence, bus route/ID, and bbox size.
+- **Duplicate clustering:** Nearby detections within ~10 m are deduplicated on the server, keeping the map clean.
+- **Status workflow:** GCC admin updates move detections through `DETECTED → SENT_TO_GCC → VIEWED → ACTION_TAKEN`.
+- **Analytics:** `GET /api/stats` returns totals, per-route, and per-severity counts.
+- **Severity grading:** Gemini analysis is wired in for AI-based SMALL / MEDIUM / LARGE grading.
+- **ML model availability:** The YOLOv5 notebook `[pothole_detection_yolov5_ML.ipynb](pothole_detection_yolov5_ML.ipynb)` is committed in the repo so the ML side is present and reviewable.
+
+### Where it can fail / known limits
+
+- The PoC currently relies on simulated or manually fed detections unless a trained pothole model and Pi hardware are attached.
+- GPS fixes require a clear sky view; the edge device falls back to Wi-Fi-based location or a `COORDS_OVERRIDE` when there is no GPS.
+- Generic COCO models (e.g. `yolo11n.pt`) cannot detect potholes; the edge device needs a **pothole-trained** model, built from the YOLOv5 notebook.
+- Firebase config is public by design for Firebase Web apps; access is enforced by Firestore rules.
+- No full production auth is applied to `POST /api/potholes` yet — see the Security section.
+
+## 7. Demo and pitch links
+
+- **Live demo:** https://urban-eyes-yk0f.onrender.com/
+- **API endpoint for edge uploads:** `https://urban-eyes-yk0f.onrender.com/api/potholes`
+
+Pitch video / deck links are placeholders for the reviewer-facing submission. Replace them here when available:
+
+- **Pitch deck:** *(link to be added)*
+- **Demo video:** *(link to be added)*
+
+## 8. Team
+
+- **SteveGodwin-007** — built the Urban Eyes Chennai PoC: the React frontend, Express server, Firebase/Gemini integration, edge-device YOLO detector scaffolding, and the YOLOv5 pothole detection notebook.
+
+---
 
 ## ✨ Features
 
@@ -118,47 +295,6 @@ The pothole detection model lives in **[pothole_detection_yolov5_ML.ipynb](potho
 
 For the edge runtime that actually ships the model to the Raspberry Pi, see **[edge/README.md](edge/README.md)** — it covers model export formats (NCNN / ONNX / `.pt`), Model path config, and boot auto-start.
 
-## 🧑‍💻 Getting Started
-
-**Prerequisites:** Node.js 18+
-
-<kbd>1</kbd> **Install dependencies**
-
-```bash
-npm install
-```
-
-<kbd>2</kbd> **Configure environment variables**
-
-Copy `.env.example` to `.env` and fill in your values:
-
-```bash
-cp .env.example .env
-```
-
-| Variable | Purpose |
-|----------|---------|
-| `GEMINI_API_KEY` | Google Gemini API key (required for AI analysis) |
-| `APP_URL` | Public URL where the app is hosted |
-| `DATABASE_URL` | **Preferred:** PostgreSQL connection string (e.g. Tiger Cloud free tier). When set, detections persist across restarts/redeploys. |
-| `MONGODB_USER` / `MONGODB_PASSWORD` | MongoDB Atlas credentials (fallback when `DATABASE_URL` is absent) |
-| `MONGODB_HOST` | Atlas cluster host (default: `cluster0.uotjzrt.mongodb.net`) |
-| `MONGODB_DB` | Database name (default: `urban-eyes`) |
-
-> [!NOTE]
-> If neither PostgreSQL (`DATABASE_URL`) nor MongoDB is configured/reachable,
-> the server logs `[MEMORY MODE]` and uses an in-memory store so the
-> dashboard, map, and admin flows still work for demos.
-> Data resets on restart.
-
-<kbd>3</kbd> **Run the app**
-
-```bash
-npm run dev
-```
-
-The server starts on **http://localhost:3000** — it serves the API and the Vite frontend together.
-
 ## 🔌 API Reference
 
 | Method | Endpoint | Description |
@@ -183,23 +319,6 @@ curl -X POST http://localhost:3000/api/potholes \
   }'
 ```
 
-## 📡 Edge Device (Raspberry Pi)
-
-The `edge/` folder contains the on-bus detector: it captures frames, runs a
-pothole-trained YOLO model (NCNN / ONNX / PyTorch), reads live GPS, and POSTs
-detections to the server. The ML model behind the detector is in
-**[pothole_detection_yolov5_ML.ipynb](pothole_detection_yolov5_ML.ipynb)**. See **[edge/README.md](edge/README.md)** for hardware,
-setup, GPS wiring, model export, and boot auto-start instructions.
-
-```bash
-cd edge
-chmod +x setup.sh && ./setup.sh     # one-shot Pi setup
-source .venv/bin/activate
-python main.py --verbose            # run the detector
-```
-
-No hardware yet? `python main.py --simulate` generates simulated detections to verify the full pipeline end-to-end.
-
 ## 📁 Project Structure
 
 ```
@@ -219,9 +338,10 @@ No hardware yet? `python main.py --simulate` generates simulated detections to v
 
 ## 🛡️ Security
 
-- 🔐 Secrets (`GEMINI_API_KEY`, MongoDB credentials) are read from environment variables and are **not** committed
-- 🧩 Firebase client config is public by design (Firebase Web apps); access is enforced by `firestore.rules`
-- 🧪 Server-side validation and update restrictions are specified in **[security_spec.md](security_spec.md)**, including the "Dirty Dozen" test payloads
+- 🔐 Secrets (`GEMINI_API_KEY`, MongoDB credentials) are read from environment variables and are **not** committed.
+- 🧩 Firebase client config is public by design (Firebase Web apps); access is enforced by `firestore.rules`.
+- 🧪 Server-side validation and update restrictions are specified in **[security_spec.md](security_spec.md)**, including the "Dirty Dozen" test payloads.
+- 🔓 `POST /api/potholes` is designed for public edge writes; for production, protect it with a shared secret or API key in both `server.ts` and `edge.env`.
 
 ---
 
